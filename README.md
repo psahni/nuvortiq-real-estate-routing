@@ -1,3 +1,15 @@
+# About
+
+A real estate AI assistant that answers property questions using only approved documents, qualifies buyers and sellers, and passes complex or urgent enquiries to the right human agent.
+
+---
+
+# Description (Clear & Simple)
+
+`nuvortiq-real-estate-routing` is a real estate enquiry assistant built to give visitors accurate answers and connect serious leads with the right team member. Instead of guessing when it doesn't know something, the assistant relies only on approved property documents, asks a few helpful questions to understand what a buyer, seller, or partner needs, and hands off high-priority or complex conversations to a human agent with a clear summary. It also connects smoothly to external tools (like CRMs, calendars, and alerts) and keeps track of how quickly each step runs.
+
+----
+
 # Spec-Driven Development (SDD) Monorepo Base Template
 
 A reusable, agent-agnostic **Spec-Driven Development (SDD)** monorepo template designed for applications, AI workflows, and testing projects built with AI coding agents (**Antigravity**, **Gemini CLI**, **Claude Code**, or **Cursor**).

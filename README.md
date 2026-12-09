@@ -55,7 +55,8 @@ This template enforces a strict **6-stage lifecycle** so coding agents never jum
 │       ├── lint-and-grammar/SKILL.md           # Run ESLint/linters/typechecks + prose grammar checks
 │       ├── code-reviewer/SKILL.md              # Adversarial code review for diffs, PRs & Stage 6
 │       ├── ac-matcher/SKILL.md                 # Verify 1:1 AC-*/FR-*/EC-* match against code & tests
-│       └── security-check/SKILL.md             # Audit secrets, PII, authz, injection & AI safety
+│       ├── security-check/SKILL.md             # Audit secrets, PII, authz, injection & AI safety
+│       └── layman-summary/SKILL.md             # Summarize the last implemented task in plain English
 ├── apps/
 │   ├── web/                                    # Frontend layer (UI, portals, widgets, dashboards)
 │   ├── api/                                    # Backend layer (APIs, domain/routing logic, DB & webhooks)

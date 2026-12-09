@@ -3,9 +3,9 @@
 - **Feature ID**: `001-grounded-real-estate-routing`
 - **Slug**: `grounded-real-estate-routing`
 - **Owner**: Prashant Sahni (Nuvortiq)
-- **Status**: `In Review`
+- **Status**: `Approved`
 - **Created**: `2026-12-09`
-- **Approved By**: `<Pending>`
+- **Approved By**: `Prashant Sahni (2026-12-09)`
 - **Project Baseline**: [`01-project-spec.md`](../../project/01-project-spec.md) *(MVP Baseline Scope Note: `001-grounded-real-estate-routing` serves as the MVP baseline for this project; `docs/sdd/project/` baseline docs are explicitly deferred/waived for now unless needed later.)*
 
 ---

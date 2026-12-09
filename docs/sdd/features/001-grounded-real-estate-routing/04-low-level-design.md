@@ -4,9 +4,9 @@
 - **Slug**: `grounded-real-estate-routing`
 - **Owner**: Prashant Sahni (Nuvortiq)
 - **References**: [`01-spec.md`](./01-spec.md) | [`02-non-technical-design.md`](./02-non-technical-design.md) | [`03-high-level-design.md`](./03-high-level-design.md)
-- **Status**: `In Review`
+- **Status**: `Approved`
 - **Created**: `2026-12-09`
-- **Approved By**: `<Pending>`
+- **Approved By**: `Prashant Sahni (2026-12-09)`
 
 ---
 

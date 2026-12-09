@@ -3,9 +3,9 @@
 - **Feature ID**: `001-grounded-real-estate-routing`
 - **Spec Reference**: [`01-spec.md`](./01-spec.md)
 - **Audience**: Founder, Business / Sales Team, Operations / Agents
-- **Status**: `In Review`
+- **Status**: `Approved`
 - **Created**: `2026-12-09`
-- **Approved By**: `<Pending>`
+- **Approved By**: `Prashant Sahni (2026-12-09)`
 
 ---
 

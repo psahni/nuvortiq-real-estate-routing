@@ -99,6 +99,7 @@ Use the repository skills in `.agents/skills/` to execute each stage consistentl
 | `ac-matcher` | `.agents/skills/ac-matcher/SKILL.md` | Auditing 1:1 traceability of every `AC-*`, `FR-*`, and `EC-*` against code, tests, and `06-verification-log.md`. |
 | `security-check` | `.agents/skills/security-check/SKILL.md` | Auditing secrets, PII leakage, input validation, authn/authz, webhook/AI safety, and dependency vulnerabilities. |
 | `layman-summary` | `.agents/skills/layman-summary/SKILL.md` | Summarizing the last implemented task, commit, or feature in plain, jargon-free English for non-technical stakeholders. |
+| `interviewer` | `.agents/skills/interviewer/SKILL.md` | Conducting a 5-question technical interview on the last implementation (default), last N commits, a feature name, or a keyword to test understanding. |
 
 ---
 

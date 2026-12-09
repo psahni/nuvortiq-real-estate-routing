@@ -1,0 +1,68 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Environment & Secrets (NEVER commit secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Node / TypeScript / Frontend
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+.output/
+.turbo/
+.vite/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python / AI Layer
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+junit.xml
+
+# Logs & Temporary Data
+logs/
+*.log
+tmp/
+temp/
+
+# Local Databases & Vector Stores
+*.sqlite
+*.sqlite3
+*.db
+.chroma/
+.qdrant/

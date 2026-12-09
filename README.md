@@ -1,0 +1,130 @@
+# Spec-Driven Development (SDD) Monorepo Base Template
+
+A reusable, agent-agnostic **Spec-Driven Development (SDD)** monorepo template designed for applications, AI workflows, and testing projects built with AI coding agents (**Antigravity**, **Gemini CLI**, **Claude Code**, or **Cursor**).
+
+This template enforces a strict **6-stage lifecycle** so coding agents never jump straight into writing code before specifications, non-technical designs, technical architecture (HLD/LLD), and atomic implementation plans are written and approved.
+
+---
+
+## The 6-Stage SDD Lifecycle
+
+| Stage | Artifact | Purpose |
+| :--- | :--- | :--- |
+| **1. Specification** | `01-spec.md` | Business problem, personas, `FR-*`, `NFR-*`, `EC-*`, out-of-scope boundaries, and testable `AC-*`. |
+| **2. Non-Technical Design** | `02-non-technical-design.md` | Plain-language user journeys, stakeholder workflows, role interactions, HITL boundaries, and routing/decision rules. |
+| **3. High-Level Design (HLD)** | `03-high-level-design.md` | System context, architecture diagram, monorepo layer boundaries, data flow, integrations/webhooks, security/PII, and observability hooks. |
+| **4. Low-Level Design (LLD)** | `04-low-level-design.md` | Data schemas/models, API contracts, state machines, module interfaces, error/fallback modes, `durationMs` step timing, and audit logging. |
+| **5. Implementation Plan** | `05-implementation-plan.md` | Ordered atomic tasks mapped to `FR-*`/`AC-*`, file-by-file change list across layers, verification/test plan, and rollback checks. |
+| **6. Implementation & Verification** | Code + Tests + `06-verification-log.md` | Executed **only** after Stages 1–5 are approved. Verifies every `AC-*`, runs tests, and records reviewer sign-off. |
+
+---
+
+## Repository Structure
+
+```text
+.
+├── AGENTS.md                                   # Master operating contract, SDD gates & sub-agent rules
+├── GEMINI.md                                   # Gemini pointer & behavioral rules referencing AGENTS.md
+├── README.md                                   # How to clone, initialize a new project & run SDD
+├── .agents/
+│   ├── agents/                                 # Targeted sub-agent role definitions
+│   │   ├── reviewer.md                         # Isolated invariant, security/PII & spec-compliance reviewer
+│   │   └── researcher.md                       # Isolated codebase/constraint researcher before HLD/LLD
+│   └── skills/
+│       ├── sdd-orchestrator/SKILL.md           # Enforces Stages 1 -> 6 gates; blocks premature coding
+│       ├── spec-writer/SKILL.md                # Guides Stage 1 feature/project specs
+│       ├── design-architect/SKILL.md           # Guides Stages 2, 3 & 4 (Non-Technical, HLD & LLD)
+│       ├── implementation-planner/SKILL.md     # Guides Stage 5 task breakdown & test mapping
+│       ├── feature-implementer/SKILL.md        # Guides Stage 6 coding across layers & verification
+│       ├── git-sync-main/SKILL.md              # Safely checkout and sync local main with origin
+│       ├── git-commit-push/SKILL.md            # Secret-checked stage, Conventional Commit & push
+│       ├── git-create-pr/SKILL.md              # Create an SDD-traceable Pull Request via gh CLI
+│       ├── run-tests/SKILL.md                  # Run layered unit, integration & E2E test suites
+│       ├── lint-and-grammar/SKILL.md           # Run ESLint/linters/typechecks + prose grammar checks
+│       ├── code-reviewer/SKILL.md              # Adversarial code review for diffs, PRs & Stage 6
+│       ├── ac-matcher/SKILL.md                 # Verify 1:1 AC-*/FR-*/EC-* match against code & tests
+│       └── security-check/SKILL.md             # Audit secrets, PII, authz, injection & AI safety
+├── apps/
+│   ├── web/                                    # Frontend layer (UI, portals, widgets, dashboards)
+│   ├── api/                                    # Backend layer (APIs, domain/routing logic, DB & webhooks)
+│   └── ai/                                     # AI layer (retrieval, classification, grounding, prompts/agents)
+├── packages/
+│   └── shared/                                 # Shared types, schemas, event contracts & common helpers
+├── tests/                                      # Layered tests (unit, integration & E2E suites)
+├── docs/
+│   ├── sdd/
+│   │   ├── project/                            # Project-level baseline docs (01 through 05)
+│   │   └── features/                           # Per-feature SDD folders (000-template-feature + numbered features)
+│   └── handover/
+│       └── solution-handover-template.md       # Client-ready architecture & handover doc template
+├── scripts/
+│   └── new-feature.sh                          # Scaffolds docs/sdd/features/<NNN>-<slug>/ from template
+└── .gitignore
+```
+
+---
+
+## Quick Start: Starting a New Project
+
+### 1. Clone & Detach Template History
+```bash
+git clone <this-repo-url> my-new-project
+cd my-new-project
+rm -rf .git
+git init
+git add .
+git commit -m "chore: initialize SDD monorepo from base template"
+```
+
+### 2. Initialize Project-Level Baseline (One-Time per Project)
+Open the repository in your AI coding agent and prompt:
+
+> "Initialize the project-level SDD baseline in `docs/sdd/project/` for `<project description>`. Start with Stage 1 (`01-project-spec.md`) and wait for my approval before moving to Stage 2."
+
+Complete and approve:
+1. `docs/sdd/project/01-project-spec.md`
+2. `docs/sdd/project/02-non-technical-design.md`
+3. `docs/sdd/project/03-high-level-design.md`
+4. `docs/sdd/project/04-low-level-design.md`
+5. `docs/sdd/project/05-master-plan.md`
+
+### 3. Add Your First Feature
+Scaffold a numbered feature folder using the helper script:
+
+```bash
+./scripts/new-feature.sh user-authentication
+# Creates: docs/sdd/features/001-user-authentication/
+```
+
+You can also pass an explicit title or number:
+```bash
+./scripts/new-feature.sh --title "Document Ingestion Pipeline" doc-ingestion
+./scripts/new-feature.sh --number 010 billing-webhooks
+```
+
+### 4. Run the SDD Lifecycle with Your AI Coding Agent
+Prompt your agent:
+
+> "Let's build feature `001-user-authentication`. Follow `AGENTS.md` and `sdd-orchestrator` starting at Stage 1."
+
+The agent will:
+1. Draft `01-spec.md` -> pause for your approval.
+2. Draft `02-non-technical-design.md`, `03-high-level-design.md`, and `04-low-level-design.md` -> pause for your approval.
+3. Draft `05-implementation-plan.md` -> pause for your approval.
+4. Implement code across `packages/shared`, `apps/api`, `apps/ai`, `apps/web`, and `tests/`, run verification, invoke the `reviewer` checklist, and complete `06-verification-log.md`.
+
+### 5. Client / Production Handover
+When ready to deliver or hand over the project, copy and populate [`docs/handover/solution-handover-template.md`](./docs/handover/solution-handover-template.md).
+
+---
+
+## Multi-Agent Tool Compatibility
+
+- **Antigravity / Gemini CLI**: Automatically reads `GEMINI.md` -> `AGENTS.md`, and discovers `.agents/skills/*/SKILL.md` and `.agents/agents/*.md`.
+- **Claude Code**: Point `CLAUDE.md` (if added) to `@AGENTS.md`, or reference `AGENTS.md` directly.
+- **Cursor**: Reads `AGENTS.md` automatically in modern versions (or reference it from `.cursor/rules/`).
+
+---
+
+## Tech Stack Agnostic by Design
+This base repository intentionally ships **without** locking you into a specific framework (Next.js, React, FastAPI, NestJS, Go, LangGraph, etc.). Choose your stack during **Project Stage 3 (HLD)** and initialize your package managers (`pnpm`/`npm`/`uv`/`poetry`/`go.mod`) inside `apps/*` and `packages/shared` during **Project Stage 5 / Feature 001**.

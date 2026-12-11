@@ -210,10 +210,55 @@ export function createApiApp(options: ApiAppOptions = {}): ApiAppInstance {
         pathname,
       );
       if (method === "PATCH" && patchMatch && patchMatch[1]) {
-        const rawBody = await readJsonBody(req);
+        // If no Authorization header is present, delegate immediately so authorizeOperatorAccess
+        // returns 401 UNAUTHORIZED + auth.denied audit without reading the request body (`EC-08`).
+        if (!req.headers.authorization) {
+          const result = await handlePatchEscalation(
+            {
+              escalationId: patchMatch[1],
+              path: pathname,
+              headers: req.headers,
+              rawBody: undefined,
+            },
+            {
+              store,
+              verifyToken,
+              onAuditLog: options.onAuditLog,
+              nowDate: options.nowDate,
+            },
+          );
+          sendJson(res, result.statusCode, result.headers, result.body);
+          return;
+        }
+
+        let escalationId: string;
+        let rawBody: unknown;
+        try {
+          escalationId = decodeURIComponent(patchMatch[1]);
+          rawBody = await readJsonBody(req);
+        } catch {
+          const correlationId = resolveCorrelationId(req.headers);
+          sendJson(
+            res,
+            400,
+            {
+              "content-type": "application/json",
+              "x-correlation-id": correlationId,
+            },
+            {
+              error: {
+                code: "VALIDATION_ERROR",
+                message: "Malformed escalation identifier or request body",
+                correlationId,
+              },
+            },
+          );
+          return;
+        }
+
         const result = await handlePatchEscalation(
           {
-            escalationId: decodeURIComponent(patchMatch[1]),
+            escalationId,
             path: pathname,
             headers: req.headers,
             rawBody,

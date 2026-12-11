@@ -272,6 +272,23 @@ describe("POST /api/v1/turns end-to-end pipeline integration (Task 5 / T-12)", (
     expect(eventNames.filter((n) => n === "lead.qualified")).toHaveLength(2);
     expect(eventNames.filter((n) => n === "viewing.requested")).toHaveLength(1);
     expect(new Set(outbox.map((e) => e.eventId)).size).toBe(outbox.length);
+
+    // EC-03 / FR-03: Partner/Broker enquiry is escalated without consumer buyer qualification form
+    const partnerRes = await fetch(`${started.baseUrl}/api/v1/turns`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sessionId: "sess-partner-bypass",
+        idempotencyKey: "idem-partner-1",
+        message: "Hi, we are a real estate brokerage interested in an agency partnership.",
+        channel: "WEB_CHAT",
+      }),
+    });
+    expect(partnerRes.status).toBe(200);
+    const partnerBody = TurnResponseSchema.parse(await partnerRes.json());
+    expect(partnerBody.action).toBe("ESCALATE_TO_HUMAN");
+    expect(partnerBody.handoffRequired).toBe(true);
+    expect(partnerBody.handoffBrief?.role).toBe("PARTNER_BROKER");
   });
 
   it("AC-04 (EC-04): webhook 5xx failure marks outbox FAILED_RETRYABLE and logs webhook.delivery_failed without failing visitor turn", async () => {
@@ -503,5 +520,72 @@ describe("POST /api/v1/turns end-to-end pipeline integration (Task 5 / T-12)", (
     const outbox = await store.listOutboxEvents({ sessionId: "sess-draft-fail" });
     expect(outbox).toHaveLength(1);
     expect(outbox[0]?.eventName).toBe("query.escalated");
+
+    // Case B: classifyTurn timeout -> deterministic ESCALATE_TO_HUMAN fallback with AI_TIMEOUT
+    const timeoutStore = new MemoryStore({ initialDocuments: SAMPLE_APPROVED_DOCS });
+    const timingOutClassifyAdapter: LlmProviderAdapter = {
+      classifyTurn: async () =>
+        new Promise((resolve) => {
+          setTimeout(
+            () =>
+              resolve({
+                role: "GENERAL_FAQ",
+                intent: "FAQ",
+                restrictedTopic: "NONE",
+                extractedSignals: {},
+                confidence: 0.9,
+              }),
+            200,
+          );
+        }),
+      draftReply: async () => ({
+        replyText: "Should never be reached on classify timeout",
+        citations: [],
+      }),
+    };
+    const timeoutAi = createAiService({
+      documentReader: timeoutStore,
+      llmAdapter: timingOutClassifyAdapter,
+      llmTimeoutMs: 25,
+      llmRetryBaseDelayMs: 5,
+    });
+    const timeoutApp = createApiApp({
+      store: timeoutStore,
+      ai: timeoutAi,
+      nowDate: () => FIXED_NOW,
+    });
+    const timeoutStarted = await startTestServer(timeoutApp);
+    try {
+      const timeoutRes = await fetch(`${timeoutStarted.baseUrl}/api/v1/turns`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-correlation-id": "corr-classify-timeout",
+        },
+        body: JSON.stringify({
+          sessionId: "sess-classify-timeout",
+          idempotencyKey: "idem-ct-1",
+          message: "What are the Riverside Towers HOA fees?",
+          channel: "WEB_CHAT",
+        }),
+      });
+      expect(timeoutRes.status).toBe(200);
+      const timeoutBody = TurnResponseSchema.parse(await timeoutRes.json());
+      expect(timeoutBody.action).toBe("ESCALATE_TO_HUMAN");
+      expect(timeoutBody.handoffRequired).toBe(true);
+      expect(timeoutBody.citations).toEqual([]);
+      expect(timeoutBody.replyText).toBe(AI_FALLBACK_REPLY_TEXT);
+
+      const timeoutAudits = await timeoutStore.listAuditLogs({
+        correlationId: "corr-classify-timeout",
+        eventType: "decision.routed",
+      });
+      expect(timeoutAudits).toHaveLength(1);
+      expect(timeoutAudits[0]?.ruleId).toBe("DR-07");
+      expect(timeoutAudits[0]?.fallbackUsed).toBe(true);
+      expect(timeoutAudits[0]?.errorCode).toBe("AI_TIMEOUT");
+    } finally {
+      await stopServer(timeoutStarted.server);
+    }
   });
 });

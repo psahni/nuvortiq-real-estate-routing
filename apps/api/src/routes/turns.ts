@@ -217,6 +217,7 @@ export async function handleTurnRequest(
     };
   }
 
+  let transactionCommitted = false;
   try {
     const nowIso = nowDate().toISOString();
 
@@ -617,14 +618,20 @@ export async function handleTurnRequest(
       outboxEvents: outboxRecords,
       auditLogs,
     });
+    transactionCommitted = true;
 
     // Emit structured PII-redacted audit logs to optional log sink
     for (const logEntry of auditLogs) {
       emitStructuredAudit(logEntry, deps.onAuditLog);
     }
 
-    // Complete idempotency lock with cached `TurnResponse` (`EC-06`)
-    await lock.complete(turnResponse);
+    // Complete idempotency lock with cached `TurnResponse` (`EC-06`).
+    // If completion fails after DB commit, keep the lock unreleased so replays cannot duplicate side effects.
+    try {
+      await lock.complete(turnResponse);
+    } catch {
+      // Transaction is already committed; do not release lock or fail the visitor turn.
+    }
 
     // Trigger non-blocking webhook dispatch (`EC-04`)
     deps.outboxDispatcher?.dispatchEventsNonBlocking(outboxRecords);
@@ -639,7 +646,9 @@ export async function handleTurnRequest(
       replayed: false,
     };
   } catch {
-    await lock.release();
+    if (!transactionCommitted) {
+      await lock.release();
+    }
     return {
       statusCode: 500,
       headers: {

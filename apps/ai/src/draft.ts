@@ -40,6 +40,7 @@ const MISSING_FIELD_PROMPTS: Record<string, string> = {
   budgetRange: "your approximate budget range",
   areaOrType: "your preferred area or property type",
   timeline: "your target move-in or purchase timeline",
+  contact: "the best email or phone number to reach you",
   contactProvided: "the best email or phone number to reach you",
   intent: "whether you are looking to buy, invest, or explore options",
 };

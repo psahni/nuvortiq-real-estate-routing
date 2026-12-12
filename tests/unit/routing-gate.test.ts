@@ -77,6 +77,36 @@ describe("Policy gate & deterministic routing (T-08, T-09, AC-01, AC-02, AC-03, 
     ]);
   });
 
+  it("answers a safe grounded FAQ with ANSWER_GROUNDED even when prior session role is SELLER_PROBATE", () => {
+    const evaluation = evaluatePolicyAndGrounding({
+      message: "Is Project Horizon RERA registered?",
+      priorRole: "SELLER_PROBATE",
+      classification: {
+        role: "SELLER_PROBATE",
+        intent: "FAQ",
+        restrictedTopic: "NONE",
+        extractedSignals: {},
+        confidence: 0.9,
+      },
+      retrieval: {
+        status: "GROUNDED",
+        citations: [FRESH_CITATION],
+      },
+      approvedSources: APPROVED_DOCS,
+      nowIso: NOW_ISO,
+    });
+
+    const decision = decideRoutingAction({
+      evaluation,
+      handoff: { sessionId: "sess-sticky-faq", createdAt: NOW_ISO },
+    });
+
+    expect(decision.action).toBe("ANSWER_GROUNDED");
+    expect(decision.ruleId).toBe("DR-01");
+    expect(decision.handoffRequired).toBe(false);
+    expect(decision.citations).toHaveLength(1);
+  });
+
   it("enforces strict precedence: ESCALATE_TO_HUMAN beats ANSWER_GROUNDED on legal/probate or unverified price topics (AC-02, EC-02)", () => {
     const evaluation = evaluatePolicyAndGrounding({
       message:

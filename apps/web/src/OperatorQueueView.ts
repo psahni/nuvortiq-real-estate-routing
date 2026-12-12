@@ -1,10 +1,11 @@
 /**
- * Protected Operator Queue View (`OperatorQueueView`, `LLD §5.4`, `EC-08`, `AC-08`).
+ * Protected Operator Queue View (`OperatorQueueView`, `002-simplified-demo-ui`).
  *
  * Displays:
- * - Bearer token authentication bar with clean `401` / `403` error handling
- * - Escalated handoffs (`HandoffBrief`) with status/priority update controls (`PATCH /api/v1/operator/escalations/:escalationId`)
- * - Qualified leads (`LeadSummary`, strictly PII-safe: shows `contactProvided` only, never raw contact PII)
+ * - Warm Ivory + Deep Maroon / Rose-Crimson operator console
+ * - Bearer token authentication & filter bar with clean `401` / `403` error handling
+ * - Escalated handoffs (`HandoffBrief`) with human-friendly status/priority pills and PATCH controls
+ * - Qualified leads (`LeadSummary`, strictly PII-safe: shows `Protected` only, never raw contact PII)
  */
 
 import {
@@ -18,6 +19,7 @@ import {
   type OperatorPatchRequest,
 } from "@nuvortiq/shared";
 import type { ApiClient } from "./apiClient.js";
+import { LEAD_PRIORITY_META } from "./chatState.js";
 import { escapeHtml } from "./htmlEscape.js";
 import {
   createOperatorQueueState,
@@ -26,79 +28,109 @@ import {
   type OperatorQueueState,
 } from "./operatorState.js";
 
+const STATUS_LABELS: Record<EscalationStatus, string> = {
+  OPEN: "Open",
+  CLAIMED: "Claimed",
+  RESOLVED: "Resolved",
+};
+
+const SHIELD_ICON_SVG = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8L13 3.8V7.8C13 11 10.8 13.4 8 14.3C5.2 13.4 3 11 3 7.8V3.8L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+
 function renderPriorityPill(priority: LeadPriority): string {
-  return `<span class="badge badge-priority badge-priority-${priority.toLowerCase()}">${escapeHtml(priority)}</span>`;
+  const meta = LEAD_PRIORITY_META[priority];
+  return `<span class="badge badge-priority-${meta.tone}" data-priority="${escapeHtml(priority)}"><span class="badge-dot" aria-hidden="true"></span>${escapeHtml(meta.label)}</span>`;
 }
 
 function renderStatusPill(status: EscalationStatus | undefined): string {
   const value = status ?? "OPEN";
-  return `<span class="badge badge-status badge-status-${value.toLowerCase()}">${escapeHtml(value)}</span>`;
+  return `<span class="badge badge-status-${value.toLowerCase()}" data-status="${escapeHtml(value)}">${escapeHtml(STATUS_LABELS[value])}</span>`;
+}
+
+function formatReasonTitle(reason: string): string {
+  return reason
+    .toLowerCase()
+    .split("_")
+    .map((part) => (part ? part[0]!.toUpperCase() + part.slice(1) : ""))
+    .join(" ");
 }
 
 function renderEscalationCard(
   brief: HandoffBrief,
   isUpdating: boolean,
 ): string {
-  const signalTags = [
-    brief.capturedSignals.intent ? `Intent: ${brief.capturedSignals.intent}` : "",
-    brief.capturedSignals.budgetRange
-      ? `Budget: ${redactPii(brief.capturedSignals.budgetRange)}`
-      : "",
-    brief.capturedSignals.areaOrType
-      ? `Area/Type: ${redactPii(brief.capturedSignals.areaOrType)}`
-      : "",
-    brief.capturedSignals.timeline
-      ? `Timeline: ${redactPii(brief.capturedSignals.timeline)}`
-      : "",
-    brief.capturedSignals.contactProvided !== undefined
-      ? `Contact: ${brief.capturedSignals.contactProvided ? "Captured (Protected)" : "Not Provided"}`
-      : "",
-  ]
-    .filter(Boolean)
-    .map((tag) => `<span class="signal-chip">${escapeHtml(tag)}</span>`)
-    .join("");
+  const signalChips: string[] = [];
+  if (brief.capturedSignals.intent) {
+    signalChips.push(
+      `<span class="signal-chip"><strong>Intent:</strong> ${escapeHtml(brief.capturedSignals.intent)}</span>`,
+    );
+  }
+  if (brief.capturedSignals.areaOrType) {
+    signalChips.push(
+      `<span class="signal-chip"><strong>Area:</strong> ${escapeHtml(redactPii(brief.capturedSignals.areaOrType))}</span>`,
+    );
+  }
+  if (brief.capturedSignals.budgetRange) {
+    signalChips.push(
+      `<span class="signal-chip"><strong>Budget:</strong> ${escapeHtml(redactPii(brief.capturedSignals.budgetRange))}</span>`,
+    );
+  }
+  if (brief.capturedSignals.timeline) {
+    signalChips.push(
+      `<span class="signal-chip"><strong>Timeline:</strong> ${escapeHtml(redactPii(brief.capturedSignals.timeline))}</span>`,
+    );
+  }
+  if (brief.capturedSignals.contactProvided !== undefined) {
+    signalChips.push(
+      brief.capturedSignals.contactProvided
+        ? `<span class="signal-chip signal-chip-protected">${SHIELD_ICON_SVG}<strong>Contact:</strong> Protected</span>`
+        : `<span class="signal-chip"><strong>Contact:</strong> Not provided</span>`,
+    );
+  }
 
   const priorityOptions = LEAD_PRIORITIES.map(
     (p) =>
-      `<option value="${p}" ${p === brief.priority ? "selected" : ""}>${p}</option>`,
+      `<option value="${p}" ${p === brief.priority ? "selected" : ""}>${escapeHtml(LEAD_PRIORITY_META[p].label)}</option>`,
   ).join("");
 
   const currentStatus = brief.status ?? "OPEN";
 
   return `
     <article class="escalation-card" data-testid="escalation-card" data-escalation-id="${escapeHtml(brief.escalationId)}">
-      <div class="escalation-card-head">
-        <div class="escalation-ids">
-          <code class="mono-pill">${escapeHtml(brief.escalationId)}</code>
-          <span class="muted small">Session: <code>${escapeHtml(brief.sessionId)}</code></span>
-          <span class="muted small">Role: <strong>${escapeHtml(brief.role)}</strong></span>
+      <div class="escalation-card-body">
+        <div class="escalation-card-head">
+          <div>
+            <h4 class="escalation-title">${escapeHtml(formatReasonTitle(brief.reason))}</h4>
+            <div class="escalation-submeta">
+              <span>Role: <strong>${escapeHtml(brief.role)}</strong></span>
+              <span>&middot;</span>
+              <span>Ref <code>${escapeHtml(brief.escalationId)}</code></span>
+              <span>&middot;</span>
+              <span>Session <code>${escapeHtml(brief.sessionId)}</code></span>
+              ${brief.assignedTo ? `<span>&middot;</span><span>Assigned to <code>${escapeHtml(brief.assignedTo)}</code></span>` : ""}
+            </div>
+          </div>
+          <div class="badge-row">
+            ${renderPriorityPill(brief.priority)}
+            ${renderStatusPill(brief.status)}
+          </div>
         </div>
-        <div class="badge-row">
-          ${renderStatusPill(brief.status)}
-          ${renderPriorityPill(brief.priority)}
+
+        <p class="escalation-summary">${escapeHtml(redactPii(brief.summary))}</p>
+
+        <div class="handoff-signals-row">
+          ${signalChips.length > 0 ? signalChips.join("") : `<span class="muted small">No qualification signals captured</span>`}
         </div>
-      </div>
 
-      <div class="escalation-reason">
-        <strong>Reason:</strong> ${escapeHtml(brief.reason)}
-        ${brief.assignedTo ? `<span class="muted small"> · Assigned to <code>${escapeHtml(brief.assignedTo)}</code></span>` : ""}
-      </div>
-
-      <p class="escalation-summary">${escapeHtml(redactPii(brief.summary))}</p>
-
-      <div class="handoff-signals">
-        ${signalTags || `<span class="muted small">No qualification signals captured</span>`}
-      </div>
-
-      <div class="handoff-context">
-        <span class="muted small">Latest visitor context (PII-redacted):</span>
-        <span>${escapeHtml(redactPii(brief.latestMessageContext))}</span>
+        <div class="escalation-context">
+          <span class="muted">Latest visitor context (PII-redacted):</span>
+          ${escapeHtml(redactPii(brief.latestMessageContext))}
+        </div>
       </div>
 
       <div class="escalation-actions" data-escalation-controls="${escapeHtml(brief.escalationId)}">
         <button
           type="button"
-          class="btn btn-secondary"
+          class="btn btn-outline"
           data-patch-action="CLAIMED"
           data-escalation-id="${escapeHtml(brief.escalationId)}"
           ${isUpdating || currentStatus === "CLAIMED" ? "disabled" : ""}
@@ -115,25 +147,26 @@ function renderEscalationCard(
           ${isUpdating ? "Saving..." : "Resolve"}
         </button>
 
-        <label class="field-inline">
-          <span>Priority</span>
-          <select data-priority-select="${escapeHtml(brief.escalationId)}" ${isUpdating ? "disabled" : ""}>
-            ${priorityOptions}
-          </select>
-        </label>
+        <select
+          aria-label="Priority override"
+          data-priority-select="${escapeHtml(brief.escalationId)}"
+          ${isUpdating ? "disabled" : ""}
+        >
+          ${priorityOptions}
+        </select>
 
         <input
           type="text"
           class="note-input"
           data-note-input="${escapeHtml(brief.escalationId)}"
-          placeholder="Optional operator note..."
+          placeholder="Add operator note..."
           maxlength="300"
           ${isUpdating ? "disabled" : ""}
         />
 
         <button
           type="button"
-          class="btn btn-ghost"
+          class="btn btn-outline"
           data-patch-custom="${escapeHtml(brief.escalationId)}"
           ${isUpdating ? "disabled" : ""}
         >
@@ -154,29 +187,27 @@ function renderLeadsTable(leads: LeadSummary[]): string {
       (lead) => `
       <tr data-testid="lead-row">
         <td><code>${escapeHtml(lead.leadId)}</code></td>
-        <td><code>${escapeHtml(lead.sessionId)}</code></td>
         <td>${renderPriorityPill(lead.priority)}</td>
         <td>${escapeHtml(lead.intent ?? "—")}</td>
-        <td>${escapeHtml(lead.budgetRange ? redactPii(lead.budgetRange) : "—")}</td>
         <td>${escapeHtml(lead.areaOrType ? redactPii(lead.areaOrType) : "—")}</td>
+        <td>${escapeHtml(lead.budgetRange ? redactPii(lead.budgetRange) : "—")}</td>
         <td>${escapeHtml(lead.timeline ? redactPii(lead.timeline) : "—")}</td>
-        <td>${lead.contactProvided ? `<span class="badge badge-grounded">Yes (Protected)</span>` : `<span class="muted">No</span>`}</td>
+        <td>${lead.contactProvided ? `<span class="signal-chip signal-chip-protected">${SHIELD_ICON_SVG}Protected</span>` : `<span class="muted">Not provided</span>`}</td>
       </tr>
     `,
     )
     .join("");
 
   return `
-    <div class="table-wrap">
+    <div class="table-card">
       <table class="leads-table" data-testid="leads-table">
         <thead>
           <tr>
-            <th>Lead ID</th>
-            <th>Session</th>
+            <th>Lead</th>
             <th>Priority</th>
             <th>Intent</th>
-            <th>Budget</th>
             <th>Area / Type</th>
+            <th>Budget</th>
             <th>Timeline</th>
             <th>Contact</th>
           </tr>
@@ -195,7 +226,7 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
     `<option value="" ${state.statusFilter === "" ? "selected" : ""}>All Statuses</option>`,
     ...ESCALATION_STATUSES.map(
       (s) =>
-        `<option value="${s}" ${state.statusFilter === s ? "selected" : ""}>${s}</option>`,
+        `<option value="${s}" ${state.statusFilter === s ? "selected" : ""}>${escapeHtml(STATUS_LABELS[s])}</option>`,
     ),
   ].join("");
 
@@ -203,7 +234,7 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
     `<option value="" ${state.priorityFilter === "" ? "selected" : ""}>All Priorities</option>`,
     ...LEAD_PRIORITIES.map(
       (p) =>
-        `<option value="${p}" ${state.priorityFilter === p ? "selected" : ""}>${p}</option>`,
+        `<option value="${p}" ${state.priorityFilter === p ? "selected" : ""}>${escapeHtml(LEAD_PRIORITY_META[p].label)}</option>`,
     ),
   ].join("");
 
@@ -232,45 +263,52 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
     ? `<div class="alert alert-success" role="status" data-testid="operator-feedback">${escapeHtml(state.feedbackMessage)}</div>`
     : "";
 
-  const escalationsContent =
+  const isAuthBlocked = Boolean(
     state.authError &&
-    (state.authError.kind === "UNAUTHORIZED" ||
-      state.authError.kind === "FORBIDDEN")
-      ? `<div class="empty-state">Sign in with an authorized <code>AGENT</code> or <code>ADMIN</code> bearer token to view escalations and leads.</div>`
-      : state.escalations.length === 0
-        ? `<div class="empty-state">${state.hasLoadedOnce ? "No escalations match the current filter." : "Enter an operator bearer token and click Load Queue."}</div>`
-        : state.escalations
-            .map((brief) =>
-              renderEscalationCard(
-                brief,
-                state.updatingEscalationId === brief.escalationId,
-              ),
-            )
-            .join("");
+      (state.authError.kind === "UNAUTHORIZED" ||
+        state.authError.kind === "FORBIDDEN"),
+  );
 
-  const leadsContent =
-    state.authError &&
-    (state.authError.kind === "UNAUTHORIZED" ||
-      state.authError.kind === "FORBIDDEN")
-      ? ""
-      : `
-        <div class="queue-section">
-          <h3>Qualified Leads (${state.leads.length})</h3>
-          ${renderLeadsTable(state.leads)}
-        </div>
-      `;
+  const escalationsContent = isAuthBlocked
+    ? `<div class="empty-state">Sign in with an authorized <code>AGENT</code> or <code>ADMIN</code> bearer token to view escalations and leads.</div>`
+    : state.escalations.length === 0
+      ? `<div class="empty-state">${state.hasLoadedOnce ? "No escalations match the current filter." : "Enter an operator bearer token and click Load Queue."}</div>`
+      : state.escalations
+          .map((brief) =>
+            renderEscalationCard(
+              brief,
+              state.updatingEscalationId === brief.escalationId,
+            ),
+          )
+          .join("");
+
+  const leadsContent = isAuthBlocked
+    ? ""
+    : `
+      <div class="queue-section">
+        <h3 class="section-micro-heading">Qualified Leads (${state.leads.length})</h3>
+        ${renderLeadsTable(state.leads)}
+      </div>
+    `;
+
+  const openCount = state.escalations.filter(
+    (item) => (item.status ?? "OPEN") === "OPEN",
+  ).length;
 
   return `
-    <section class="panel operator-panel" aria-label="Operator Queue View">
-      <header class="panel-header">
+    <section class="operator-container" aria-label="Operator Queue View">
+      <header class="operator-page-head">
         <div>
-          <h2>Operator Escalation &amp; Lead Queue</h2>
-          <p class="subtitle">Server-side RBAC protected (<code>AGENT</code> / <code>ADMIN</code>). Review structured handoff briefs, claim or resolve escalations, and monitor qualified leads without exposing raw contact PII.</p>
+          <h2>Operator Queue</h2>
+          <p>Review specialist handoffs and qualified leads (PII-protected).</p>
+        </div>
+        <div class="operator-counters">
+          ${openCount} Open Escalation${openCount === 1 ? "" : "s"} &middot; ${state.leads.length} Qualified Lead${state.leads.length === 1 ? "" : "s"}
         </div>
       </header>
 
       <form class="operator-auth-bar" data-form="operator-auth">
-        <label class="field-grow">
+        <label class="field-stack field-grow">
           <span>Operator Bearer Token</span>
           <input
             type="password"
@@ -281,12 +319,12 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
           />
         </label>
 
-        <label class="field-inline">
+        <label class="field-stack">
           <span>Status</span>
           <select name="statusFilter" ${state.loading ? "disabled" : ""}>${statusOptions}</select>
         </label>
 
-        <label class="field-inline">
+        <label class="field-stack">
           <span>Priority</span>
           <select name="priorityFilter" ${state.loading ? "disabled" : ""}>${priorityOptions}</select>
         </label>
@@ -301,7 +339,7 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
       ${feedbackBanner}
 
       <div class="queue-section">
-        <h3>Escalated Handoffs (${state.escalations.length})</h3>
+        <h3 class="section-micro-heading">Escalations &amp; Specialist Handoffs (${state.escalations.length})</h3>
         <div class="escalations-list" data-testid="escalations-list">
           ${escalationsContent}
         </div>
@@ -310,6 +348,10 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
       ${leadsContent}
     </section>
   `;
+}
+
+export interface MountOperatorQueueOptions {
+  onStateChange?: (state: OperatorQueueState) => void;
 }
 
 export interface MountedOperatorQueueView {
@@ -325,12 +367,18 @@ export function mountOperatorQueueView(
   container: HTMLElement,
   client: ApiClient,
   initialState?: OperatorQueueState,
+  options?: MountOperatorQueueOptions,
 ): MountedOperatorQueueView {
   let state = initialState ?? createOperatorQueueState();
+
+  function notify(): void {
+    options?.onStateChange?.(state);
+  }
 
   function render(): void {
     container.innerHTML = renderOperatorQueueHtml(state);
     bindEvents();
+    notify();
   }
 
   async function refresh(): Promise<void> {

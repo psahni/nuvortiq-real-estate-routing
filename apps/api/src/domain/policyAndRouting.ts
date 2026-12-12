@@ -367,7 +367,15 @@ function resolveEscalationTrigger(
     };
   }
 
-  if (evaluation.effectiveRole === "SELLER_PROBATE") {
+  // Allow safe, non-restricted general FAQs backed by fresh approved citations
+  // to be answered directly even if an earlier turn in the session set a
+  // specialist persona (`SELLER_PROBATE` / `PARTNER_BROKER`).
+  const isSafeGroundedFaq =
+    evaluation.effectiveIntent === "FAQ" &&
+    evaluation.groundingStatus === "GROUNDED" &&
+    evaluation.restrictedTopic === "NONE";
+
+  if (evaluation.effectiveRole === "SELLER_PROBATE" && !isSafeGroundedFaq) {
     return {
       trigger: "SPECIALIST_SELLER_PROBATE",
       ruleId: "DR-03",
@@ -375,7 +383,7 @@ function resolveEscalationTrigger(
     };
   }
 
-  if (evaluation.effectiveRole === "PARTNER_BROKER") {
+  if (evaluation.effectiveRole === "PARTNER_BROKER" && !isSafeGroundedFaq) {
     return {
       trigger: "SPECIALIST_PARTNER_BROKER",
       ruleId: "DR-03",

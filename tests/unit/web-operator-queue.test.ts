@@ -139,9 +139,11 @@ describe("apps/web OperatorQueueView & operatorState (LLD §5.4, EC-08, AC-08)",
 
     const loadedHtml = renderOperatorQueueHtml(loaded);
     expect(loadedHtml).toContain("esc-100");
-    expect(loadedHtml).toContain("VIEWING_REQUESTED");
+    expect(loadedHtml).toContain("Viewing Requested");
+    expect(loadedHtml).toContain("High Priority");
+    expect(loadedHtml).toContain("Open");
     expect(loadedHtml).toContain("lead-200");
-    expect(loadedHtml).toContain("Yes (Protected)");
+    expect(loadedHtml).toContain("Protected");
 
     const updated = await updateOperatorEscalation(loaded, client, "esc-100", {
       status: "CLAIMED",
@@ -152,7 +154,8 @@ describe("apps/web OperatorQueueView & operatorState (LLD §5.4, EC-08, AC-08)",
     expect(updated.feedbackMessage).toContain("CLAIMED");
 
     const updatedHtml = renderOperatorQueueHtml(updated);
-    expect(updatedHtml).toContain("CLAIMED");
+    expect(updatedHtml).toContain("Claimed");
+    expect(updatedHtml).toContain('data-status="CLAIMED"');
     expect(updatedHtml).toContain("agent-dev-1");
   });
 });

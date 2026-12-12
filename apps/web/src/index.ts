@@ -13,6 +13,7 @@ export {
 } from "./apiClient.js";
 
 export {
+  LEAD_PRIORITY_META,
   ROUTING_ACTION_META,
   createChatState,
   createIdempotencyKey,

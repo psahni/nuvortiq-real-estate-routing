@@ -62,12 +62,15 @@ export interface ChatWidgetState {
   lastSuccessfulAttempt: SendAttempt | null;
   errorMessage: string | null;
   lastCorrelationId: string | null;
+  diagnosticsOpen: boolean;
+  draftMessage: string;
 }
 
 export interface CreateChatStateOptions {
   sessionId?: string;
   channel?: TurnChannel;
   createId?: () => string;
+  diagnosticsOpen?: boolean;
 }
 
 export interface SendMessageOptions {
@@ -80,25 +83,34 @@ export const ROUTING_ACTION_META: Record<
   { label: string; tone: "grounded" | "qualify" | "escalate" | "deflect"; description: string }
 > = {
   ANSWER_GROUNDED: {
-    label: "ANSWER_GROUNDED",
+    label: "Verified Answer",
     tone: "grounded",
     description: "Answered from approved, non-expired knowledge sources",
   },
   QUALIFY_AND_CAPTURE: {
-    label: "QUALIFY_AND_CAPTURE",
+    label: "Lead Qualification",
     tone: "qualify",
     description: "Gathering preferences to qualify and capture enquiry",
   },
   ESCALATE_TO_HUMAN: {
-    label: "ESCALATE_TO_HUMAN",
+    label: "Specialist Handoff",
     tone: "escalate",
     description: "Escalated to a licensed specialist with structured handoff brief",
   },
   SAFE_DEFLECTION: {
-    label: "SAFE_DEFLECTION",
+    label: "Guidance Notice",
     tone: "deflect",
     description: "Safely deflected outside verified knowledge boundaries",
   },
+};
+
+export const LEAD_PRIORITY_META: Record<
+  LeadPriority,
+  { label: string; tone: "hot" | "warm" | "nurture" }
+> = {
+  HOT: { label: "High Priority", tone: "hot" },
+  WARM: { label: "Warm Lead", tone: "warm" },
+  NURTURE: { label: "Standard", tone: "nurture" },
 };
 
 export function createSessionId(createId: () => string = generateClientUuid): string {
@@ -128,6 +140,8 @@ export function createChatState(
     lastSuccessfulAttempt: null,
     errorMessage: null,
     lastCorrelationId: null,
+    diagnosticsOpen: options.diagnosticsOpen ?? false,
+    draftMessage: "",
   };
 }
 
@@ -213,6 +227,7 @@ function applyTurnSuccess(
     lastSuccessfulAttempt: attempt,
     errorMessage: null,
     lastCorrelationId: correlationId,
+    draftMessage: "",
   };
 }
 

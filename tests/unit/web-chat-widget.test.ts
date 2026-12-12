@@ -183,27 +183,66 @@ describe("apps/web ChatWidget & chatState (LLD §5.4, EC-06, NFR-03)", () => {
 
     const html = renderChatWidgetHtml(state);
 
-    // All 4 routingAction badges rendered
-    expect(html).toContain("ANSWER_GROUNDED");
-    expect(html).toContain("QUALIFY_AND_CAPTURE");
-    expect(html).toContain("SAFE_DEFLECTION");
-    expect(html).toContain("ESCALATE_TO_HUMAN");
+    // All 4 human-friendly routingAction badges rendered with canonical data-action attributes
+    expect(html).toContain("Verified Answer");
+    expect(html).toContain('data-action="ANSWER_GROUNDED"');
+    expect(html).toContain("Lead Qualification");
+    expect(html).toContain('data-action="QUALIFY_AND_CAPTURE"');
+    expect(html).toContain("Guidance Notice");
+    expect(html).toContain('data-action="SAFE_DEFLECTION"');
+    expect(html).toContain("Specialist Handoff");
+    expect(html).toContain('data-action="ESCALATE_TO_HUMAN"');
 
-    // Source citations rendered
+    // Source citations and unobtrusive turn latency rendered
     expect(html).toContain("doc-skyline");
     expect(html).toContain("Skyline Residency Fact Sheet");
+    expect(html).toContain("9.0 ms");
 
-    // Priority & qualification indicator rendered
-    expect(html).toContain("Priority: HOT");
-    expect(html).toContain("Contact Captured: Yes (Protected)");
+    // Priority pills shown selectively (High Priority / Warm Lead shown, routine NURTURE omitted)
+    expect(html).toContain("High Priority");
+    expect(html).toContain("Warm Lead");
+    expect(html).not.toContain('data-priority="NURTURE"');
 
-    // Structured handoff notice rendered
-    expect(html).toContain("Specialist Handoff Notice");
+    // Structured PII-safe handoff notice rendered
     expect(html).toContain("esc-ui-42");
     expect(html).toContain("LEGAL_PROBATE_RESTRICTED");
+    expect(html).toContain("Protected");
 
-    // Raw contact PII must NEVER appear in rendered HTML
+    // Demo & Diagnostics drawer is collapsed by default (no raw session IDs or drawer clutter)
+    expect(state.diagnosticsOpen).toBe(false);
+    expect(html).not.toContain('data-testid="diagnostics-drawer"');
+    expect(html).not.toContain("sess-ui-1");
+
+    // When Demo & Diagnostics drawer is opened, scenarios, raw IDs, replay, and step timings appear
+    const openHtml = renderChatWidgetHtml({ ...state, diagnosticsOpen: true });
+    expect(openHtml).toContain('data-testid="diagnostics-drawer"');
+    expect(openHtml).toContain("sess-ui-1");
+    expect(openHtml).toContain("Replay Last Turn");
+    expect(openHtml).toContain("Grounded FAQ (Skyline Amenities)");
+    expect(openHtml).toContain("Validate &amp; Dedupe");
+
+    // Raw contact PII must NEVER appear in rendered HTML (closed or open)
     expect(html).not.toContain("secret.buyer@example.com");
     expect(html).not.toContain("+91-9876543210");
+    expect(openHtml).not.toContain("secret.buyer@example.com");
+    expect(openHtml).not.toContain("+91-9876543210");
+  });
+
+  it("preserves composer draftMessage when Demo & Diagnostics drawer is toggled closed", () => {
+    const draft = "What amenities and unit types does Skyline Residency offer?";
+    const stateWithDraft = {
+      ...createChatState({ sessionId: "sess-draft-1", diagnosticsOpen: true }),
+      draftMessage: draft,
+    };
+
+    const openHtml = renderChatWidgetHtml(stateWithDraft);
+    expect(openHtml).toContain(draft);
+
+    const closedHtml = renderChatWidgetHtml({
+      ...stateWithDraft,
+      diagnosticsOpen: false,
+    });
+    expect(closedHtml).not.toContain('data-testid="diagnostics-drawer"');
+    expect(closedHtml).toContain(draft);
   });
 });

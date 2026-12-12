@@ -230,6 +230,36 @@ export interface OperatorPatchRequest {
 }
 
 /**
+ * PII-safe operator projection of a lead (`GET /api/v1/operator/leads`, `LLD §3.2`).
+ * Raw contact details remain isolated in `leads.contact_value` and are never returned here.
+ */
+export interface LeadSummary {
+  leadId: string;
+  sessionId: string;
+  intent?: QualificationIntent;
+  budgetRange?: string;
+  areaOrType?: string;
+  timeline?: string;
+  contactProvided: boolean;
+  priority: LeadPriority;
+  priorityOverrideBy?: string;
+  /** ISO-8601 UTC timestamp. */
+  updatedAt: string;
+}
+
+/**
+ * Paginated/collection response for `GET /api/v1/operator/escalations` and
+ * `GET /api/v1/operator/leads` (`LLD §3.2`).
+ */
+export interface OperatorListResponse<TItem> {
+  items: TItem[];
+  correlationId: string;
+}
+
+export type OperatorEscalationsResponse = OperatorListResponse<HandoffBrief>;
+export type OperatorLeadsResponse = OperatorListResponse<LeadSummary>;
+
+/**
  * Outbox delivery tracking record (`event_outbox` / `audit_logs.emitted_events_json`).
  */
 export interface EventDeliveryRecord {

@@ -253,4 +253,31 @@ describe("retrieveApprovedSources (T-06, FR-02, EC-01, AC-01, AC-02)", () => {
     expect(sql).toContain("tags_json");
     expect(params[1]).toBe(NOW_ISO);
   });
+
+  it("ignores common stop-words like 'am' so 'I am looking for a villa in Goa' does not match '10:00 AM'", async () => {
+    const reader = new InMemoryDocumentSearchReader([
+      {
+        sourceId: "doc-viewing-hours",
+        title: "Property Viewing Hours & Scheduling Policy",
+        content: "Guided property viewings are available from 10:00 AM to 6:00 PM.",
+        approved: true,
+        expiresAt: "2028-12-31T23:59:59.000Z",
+        tags: ["viewing", "hours", "schedule"],
+      },
+    ]);
+
+    const result = await retrieveApprovedSources(
+      {
+        query: "I am looking for a villa in Goa",
+        nowIso: NOW_ISO,
+        correlationId: "corr-stopword-am",
+      },
+      { documentReader: reader },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.status).toBe("NO_APPROVED_EVIDENCE");
+    expect(result.data.citations).toEqual([]);
+  });
 });

@@ -12,6 +12,7 @@
     }
   },
   "scripts": {
+    "dev": "vite-node --config ../../vitest.config.ts src/server.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

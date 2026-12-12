@@ -257,6 +257,18 @@ describe("Monorepo Layer Boundary Enforcement (NFR-01 / T-14 / AGENTS.md §2)", 
 
   it("apps/web (when populated) has zero imports from apps/api or apps/ai internals", () => {
     const webFiles = collectSourceFiles(path.join(REPO_ROOT, "apps/web/src"));
+    expect(webFiles.length).toBeGreaterThan(0);
+
+    const pkgDeps = readPackageDeps(path.join(REPO_ROOT, "apps/web/package.json"));
+    const forbiddenPkgDeps = pkgDeps.filter(
+      (dep) =>
+        dep.startsWith("@nuvortiq/api") ||
+        dep.startsWith("@nuvortiq/ai") ||
+        dep.includes("apps/api") ||
+        dep.includes("apps/ai"),
+    );
+    expect(forbiddenPkgDeps).toEqual([]);
+
     const violations: string[] = [];
 
     for (const file of webFiles) {

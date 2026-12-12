@@ -16,6 +16,7 @@ import type {
   EventSchemaVersion,
   HandoffBrief,
   LeadPriority,
+  LeadSummary,
   PersonaRole,
   QualificationIntent,
   QualificationSignals,
@@ -59,18 +60,7 @@ export interface LeadRecord {
 }
 
 /** PII-safe operator projection of a lead (`GET /api/v1/operator/leads`). */
-export interface LeadSummary {
-  leadId: string;
-  sessionId: string;
-  intent?: QualificationIntent;
-  budgetRange?: string;
-  areaOrType?: string;
-  timeline?: string;
-  contactProvided: boolean;
-  priority: LeadPriority;
-  priorityOverrideBy?: string;
-  updatedAt: string;
-}
+export type { LeadSummary };
 
 /** Row model for `escalations` (`LLD §2.2`). Strictly PII-free. */
 export interface EscalationRecord {

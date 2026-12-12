@@ -47,6 +47,7 @@ export interface ApiAppOptions {
   idempotencyOptions?: AcquireIdempotencyLockOptions;
   onValidationLog?: ValidationLogSink;
   onAuditLog?: StructuredAuditSink;
+  corsOrigin?: string;
   nowMs?: () => number;
   nowDate?: () => Date;
 }
@@ -137,6 +138,27 @@ export function createApiApp(options: ApiAppOptions = {}): ApiAppInstance {
     const method = (req.method ?? "GET").toUpperCase();
     const parsedUrl = new URL(req.url ?? "/", "http://localhost");
     const pathname = parsedUrl.pathname;
+
+    if (options.corsOrigin) {
+      res.setHeader("access-control-allow-origin", options.corsOrigin);
+      res.setHeader(
+        "access-control-allow-methods",
+        "GET, POST, PATCH, OPTIONS",
+      );
+      res.setHeader(
+        "access-control-allow-headers",
+        "content-type, authorization, x-correlation-id",
+      );
+      res.setHeader(
+        "access-control-expose-headers",
+        "x-correlation-id, x-idempotent-replay",
+      );
+      if (method === "OPTIONS") {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+    }
 
     try {
       if (method === "POST" && pathname === "/api/v1/turns") {

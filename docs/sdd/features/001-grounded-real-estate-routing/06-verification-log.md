@@ -130,4 +130,9 @@ $ grep -rnE '(sk-[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{10,}|
   2. **`R-06` — `persistAndEmitMs` Measurement Scope**: `timer.snapshot()` in `apps/api/src/routes/turns.ts` captures `persistAndEmitMs` before `commitTurnTransaction` executes so the timing snapshot can be persisted inside the same atomic audit record. Consider emitting post-commit DB write latency in the structured log sink when running against live Postgres.
   3. **`R-07` — `PostgresStore.updateEscalation` Transaction**: Wrap the 3 sequential updates (`escalations`, `leads`, `sessions`) in `apps/api/src/store/postgresStore.ts` inside a single `BEGIN`/`COMMIT`/`ROLLBACK` transaction before production Postgres rollout.
 - **Readiness for `apps/web` Browser UI**:
-  - **READY**. All shared DTOs/Zod schemas (`@nuvortiq/shared`), HTTP endpoints (`POST /api/v1/turns`, `GET /api/v1/operator/escalations`, `GET /api/v1/operator/leads`, `PATCH /api/v1/operator/escalations/:escalationId`), deterministic routing/policy guardrails, PII isolation, and static layer-boundary checks (including the `apps/web` boundary guard) are verified and passing 100% (92/92 tests).
+  - **IMPLEMENTED & VERIFIED (2026-12-12)**. Added `@nuvortiq/web` (`apiClient.ts`, `chatState.ts`, `ChatWidget.ts`, `operatorState.ts`, `OperatorQueueView.ts`, `main.ts`, Vite config, and styles), exported `LeadSummary` / operator list schemas from `@nuvortiq/shared`, and added `apps/api/src/server.ts` + CORS support for local browser testing.
+  - **Verification Output**:
+    - `npm run typecheck`: PASS (`@nuvortiq/shared`, `@nuvortiq/ai`, `@nuvortiq/api`, `@nuvortiq/web`)
+    - `npm run test:unit`: PASS (14 files, 80/80 tests including `web-api-client.test.ts`, `web-chat-widget.test.ts`, `web-operator-queue.test.ts`, and strict `apps/web` boundary checks in `layer-boundaries.test.ts`)
+    - `npm run test:integration`: PASS (6 files, 22/22 tests including live HTTP `web-client.integration.test.ts`)
+    - `npm run build --workspace=apps/web`: PASS (`vite build`, 24 modules transformed)

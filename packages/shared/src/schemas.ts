@@ -20,6 +20,9 @@ import {
   type HandoffBrief,
   type LeadQualifiedEvent,
   type LeadQualifiedPayload,
+  type LeadSummary,
+  type OperatorEscalationsResponse,
+  type OperatorLeadsResponse,
   type OperatorPatchRequest,
   type QualificationSignals,
   type QueryEscalatedEvent,
@@ -183,6 +186,35 @@ export const OperatorPatchSchema: z.ZodType<OperatorPatchRequest> = z
       message: "At least one of status, priorityOverride, or note must be provided",
     },
   );
+
+export const LeadSummarySchema: z.ZodType<LeadSummary> = z
+  .object({
+    leadId: nonEmptyTrimmedString(128),
+    sessionId: nonEmptyTrimmedString(128),
+    intent: QualificationIntentSchema.optional(),
+    budgetRange: nonEmptyTrimmedString(200).optional(),
+    areaOrType: nonEmptyTrimmedString(200).optional(),
+    timeline: nonEmptyTrimmedString(200).optional(),
+    contactProvided: z.boolean(),
+    priority: LeadPrioritySchema,
+    priorityOverrideBy: nonEmptyTrimmedString(128).optional(),
+    updatedAt: isoUtcTimestampSchema,
+  })
+  .strict();
+
+export const OperatorEscalationsResponseSchema: z.ZodType<OperatorEscalationsResponse> = z
+  .object({
+    items: z.array(HandoffBriefSchema),
+    correlationId: nonEmptyTrimmedString(128),
+  })
+  .strict();
+
+export const OperatorLeadsResponseSchema: z.ZodType<OperatorLeadsResponse> = z
+  .object({
+    items: z.array(LeadSummarySchema),
+    correlationId: nonEmptyTrimmedString(128),
+  })
+  .strict();
 
 export const EventDeliveryRecordSchema: z.ZodType<EventDeliveryRecord> = z
   .object({

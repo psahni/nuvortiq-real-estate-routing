@@ -3,9 +3,9 @@
  *
  * Displays:
  * - Warm Ivory + Deep Maroon / Rose-Crimson operator console
- * - Bearer token authentication & filter bar with clean `401` / `403` error handling
+ * - Bearer token authentication & filter bar with clean `401` / `403` error handling and state clearing
  * - Escalated handoffs (`HandoffBrief`) with human-friendly status/priority pills and PATCH controls
- * - Qualified leads (`LeadSummary`, strictly PII-safe: shows `Protected` only, never raw contact PII)
+ * - Qualified leads (`LeadSummary`, strictly PII-safe lead cards: shows `Protected` only, never raw contact PII)
  */
 
 import {
@@ -61,7 +61,7 @@ function renderEscalationCard(
   const signalChips: string[] = [];
   if (brief.capturedSignals.intent) {
     signalChips.push(
-      `<span class="signal-chip"><strong>Intent:</strong> ${escapeHtml(brief.capturedSignals.intent)}</span>`,
+      `<span class="signal-chip"><strong>Intent:</strong> ${escapeHtml(formatReasonTitle(brief.capturedSignals.intent))}</span>`,
     );
   }
   if (brief.capturedSignals.areaOrType) {
@@ -98,10 +98,10 @@ function renderEscalationCard(
     <article class="escalation-card" data-testid="escalation-card" data-escalation-id="${escapeHtml(brief.escalationId)}">
       <div class="escalation-card-body">
         <div class="escalation-card-head">
-          <div>
+          <div class="escalation-heading-group">
             <h4 class="escalation-title">${escapeHtml(formatReasonTitle(brief.reason))}</h4>
             <div class="escalation-submeta">
-              <span>Role: <strong>${escapeHtml(brief.role)}</strong></span>
+              <span>Role: <strong>${escapeHtml(formatReasonTitle(brief.role))}</strong></span>
               <span>&middot;</span>
               <span>Ref <code>${escapeHtml(brief.escalationId)}</code></span>
               <span>&middot;</span>
@@ -122,100 +122,118 @@ function renderEscalationCard(
         </div>
 
         <div class="escalation-context">
-          <span class="muted">Latest visitor context (PII-redacted):</span>
-          ${escapeHtml(redactPii(brief.latestMessageContext))}
+          <span class="context-label">Latest visitor context (PII-redacted)</span>
+          <p class="context-body">${escapeHtml(redactPii(brief.latestMessageContext))}</p>
         </div>
       </div>
 
       <div class="escalation-actions" data-escalation-controls="${escapeHtml(brief.escalationId)}">
-        <button
-          type="button"
-          class="btn btn-outline"
-          data-patch-action="CLAIMED"
-          data-escalation-id="${escapeHtml(brief.escalationId)}"
-          ${isUpdating || currentStatus === "CLAIMED" ? "disabled" : ""}
-        >
-          ${isUpdating ? "Saving..." : "Claim"}
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          data-patch-action="RESOLVED"
-          data-escalation-id="${escapeHtml(brief.escalationId)}"
-          ${isUpdating || currentStatus === "RESOLVED" ? "disabled" : ""}
-        >
-          ${isUpdating ? "Saving..." : "Resolve"}
-        </button>
+        <div class="escalation-status-actions">
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-patch-action="CLAIMED"
+            data-escalation-id="${escapeHtml(brief.escalationId)}"
+            ${isUpdating || currentStatus === "CLAIMED" ? "disabled" : ""}
+          >
+            ${isUpdating ? "Saving..." : "Claim"}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-patch-action="RESOLVED"
+            data-escalation-id="${escapeHtml(brief.escalationId)}"
+            ${isUpdating || currentStatus === "RESOLVED" ? "disabled" : ""}
+          >
+            ${isUpdating ? "Saving..." : "Resolve"}
+          </button>
+        </div>
 
-        <select
-          aria-label="Priority override"
-          data-priority-select="${escapeHtml(brief.escalationId)}"
-          ${isUpdating ? "disabled" : ""}
-        >
-          ${priorityOptions}
-        </select>
+        <div class="escalation-override-actions">
+          <select
+            id="priority-override-${escapeHtml(brief.escalationId)}"
+            name="priorityOverride"
+            aria-label="Priority override"
+            data-priority-select="${escapeHtml(brief.escalationId)}"
+            ${isUpdating ? "disabled" : ""}
+          >
+            ${priorityOptions}
+          </select>
 
-        <input
-          type="text"
-          class="note-input"
-          data-note-input="${escapeHtml(brief.escalationId)}"
-          placeholder="Add operator note..."
-          maxlength="300"
-          ${isUpdating ? "disabled" : ""}
-        />
+          <input
+            type="text"
+            id="operator-note-${escapeHtml(brief.escalationId)}"
+            name="operatorNote"
+            class="note-input"
+            data-note-input="${escapeHtml(brief.escalationId)}"
+            placeholder="Add operator note..."
+            maxlength="300"
+            ${isUpdating ? "disabled" : ""}
+          />
 
-        <button
-          type="button"
-          class="btn btn-outline"
-          data-patch-custom="${escapeHtml(brief.escalationId)}"
-          ${isUpdating ? "disabled" : ""}
-        >
-          Save Override
-        </button>
+          <button
+            type="button"
+            class="btn btn-outline"
+            data-patch-custom="${escapeHtml(brief.escalationId)}"
+            ${isUpdating ? "disabled" : ""}
+          >
+            Save Override
+          </button>
+        </div>
       </div>
     </article>
   `;
 }
 
-function renderLeadsTable(leads: LeadSummary[]): string {
+function renderLeadCards(leads: LeadSummary[]): string {
   if (leads.length === 0) {
     return `<div class="empty-state">No qualified leads match the current filter.</div>`;
   }
 
-  const rows = leads
+  const cards = leads
     .map(
       (lead) => `
-      <tr data-testid="lead-row">
-        <td><code>${escapeHtml(lead.leadId)}</code></td>
-        <td>${renderPriorityPill(lead.priority)}</td>
-        <td>${escapeHtml(lead.intent ?? "—")}</td>
-        <td>${escapeHtml(lead.areaOrType ? redactPii(lead.areaOrType) : "—")}</td>
-        <td>${escapeHtml(lead.budgetRange ? redactPii(lead.budgetRange) : "—")}</td>
-        <td>${escapeHtml(lead.timeline ? redactPii(lead.timeline) : "—")}</td>
-        <td>${lead.contactProvided ? `<span class="signal-chip signal-chip-protected">${SHIELD_ICON_SVG}Protected</span>` : `<span class="muted">Not provided</span>`}</td>
-      </tr>
+      <article class="lead-card" data-testid="lead-card" data-lead-id="${escapeHtml(lead.leadId)}">
+        <div class="lead-card-head">
+          <div class="lead-card-identity">
+            <code class="lead-id" title="${escapeHtml(lead.leadId)}">${escapeHtml(lead.leadId)}</code>
+            <span class="lead-intent">${escapeHtml(lead.intent ? formatReasonTitle(lead.intent) : "General Enquiry")}</span>
+          </div>
+          ${renderPriorityPill(lead.priority)}
+        </div>
+
+        <dl class="lead-card-grid">
+          <div class="lead-metric">
+            <dt>Area / Type</dt>
+            <dd>${escapeHtml(lead.areaOrType ? redactPii(lead.areaOrType) : "—")}</dd>
+          </div>
+          <div class="lead-metric">
+            <dt>Budget</dt>
+            <dd class="tabular">${escapeHtml(lead.budgetRange ? redactPii(lead.budgetRange) : "—")}</dd>
+          </div>
+          <div class="lead-metric">
+            <dt>Timeline</dt>
+            <dd class="tabular">${escapeHtml(lead.timeline ? redactPii(lead.timeline) : "—")}</dd>
+          </div>
+          <div class="lead-metric">
+            <dt>Session</dt>
+            <dd><code>${escapeHtml(lead.sessionId)}</code></dd>
+          </div>
+        </dl>
+
+        <div class="lead-card-footer">
+          ${
+            lead.contactProvided
+              ? `<span class="signal-chip signal-chip-protected">${SHIELD_ICON_SVG}<strong>Contact:</strong> Protected</span>`
+              : `<span class="signal-chip"><strong>Contact:</strong> Not provided</span>`
+          }
+        </div>
+      </article>
     `,
     )
     .join("");
 
-  return `
-    <div class="table-card">
-      <table class="leads-table" data-testid="leads-table">
-        <thead>
-          <tr>
-            <th>Lead</th>
-            <th>Priority</th>
-            <th>Intent</th>
-            <th>Area / Type</th>
-            <th>Budget</th>
-            <th>Timeline</th>
-            <th>Contact</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
+  return `<div class="leads-grid" data-testid="leads-grid">${cards}</div>`;
 }
 
 /**
@@ -286,8 +304,11 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
     ? ""
     : `
       <div class="queue-section">
-        <h3 class="section-micro-heading">Qualified Leads (${state.leads.length})</h3>
-        ${renderLeadsTable(state.leads)}
+        <div class="section-heading-row">
+          <h3 class="section-micro-heading">Qualified Leads</h3>
+          <span class="section-count tabular">${state.leads.length}</span>
+        </div>
+        ${renderLeadCards(state.leads)}
       </div>
     `;
 
@@ -302,15 +323,18 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
           <h2>Operator Queue</h2>
           <p>Review specialist handoffs and qualified leads (PII-protected).</p>
         </div>
-        <div class="operator-counters">
-          ${openCount} Open Escalation${openCount === 1 ? "" : "s"} &middot; ${state.leads.length} Qualified Lead${state.leads.length === 1 ? "" : "s"}
+        <div class="operator-counters tabular">
+          <span><strong>${openCount}</strong> Open Escalation${openCount === 1 ? "" : "s"}</span>
+          <span class="counter-sep" aria-hidden="true">&middot;</span>
+          <span><strong>${state.leads.length}</strong> Qualified Lead${state.leads.length === 1 ? "" : "s"}</span>
         </div>
       </header>
 
       <form class="operator-auth-bar" data-form="operator-auth">
-        <label class="field-stack field-grow">
+        <label class="field-stack field-grow" for="operator-bearer-token">
           <span>Operator Bearer Token</span>
           <input
+            id="operator-bearer-token"
             type="password"
             name="bearerToken"
             value="${escapeHtml(state.authToken)}"
@@ -319,14 +343,14 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
           />
         </label>
 
-        <label class="field-stack">
+        <label class="field-stack" for="operator-status-filter">
           <span>Status</span>
-          <select name="statusFilter" ${state.loading ? "disabled" : ""}>${statusOptions}</select>
+          <select id="operator-status-filter" name="statusFilter" ${state.loading ? "disabled" : ""}>${statusOptions}</select>
         </label>
 
-        <label class="field-stack">
+        <label class="field-stack" for="operator-priority-filter">
           <span>Priority</span>
-          <select name="priorityFilter" ${state.loading ? "disabled" : ""}>${priorityOptions}</select>
+          <select id="operator-priority-filter" name="priorityFilter" ${state.loading ? "disabled" : ""}>${priorityOptions}</select>
         </label>
 
         <button type="submit" class="btn btn-primary" ${state.loading ? "disabled" : ""}>
@@ -339,13 +363,20 @@ export function renderOperatorQueueHtml(state: OperatorQueueState): string {
       ${feedbackBanner}
 
       <div class="queue-section">
-        <h3 class="section-micro-heading">Escalations &amp; Specialist Handoffs (${state.escalations.length})</h3>
+        <div class="section-heading-row">
+          <h3 class="section-micro-heading">Escalations &amp; Specialist Handoffs</h3>
+          <span class="section-count tabular">${state.escalations.length}</span>
+        </div>
         <div class="escalations-list" data-testid="escalations-list">
           ${escalationsContent}
         </div>
       </div>
 
       ${leadsContent}
+
+      <footer class="demo-disclaimer" data-testid="operator-demo-disclaimer" role="note">
+        Reference demo prototype &middot; Simulated operator handoff queue — not a licensed brokerage platform.
+      </footer>
     </section>
   `;
 }

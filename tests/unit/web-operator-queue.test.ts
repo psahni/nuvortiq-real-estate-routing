@@ -138,10 +138,12 @@ describe("apps/web OperatorQueueView & operatorState (LLD §5.4, EC-08, AC-08)",
     expect(loaded.leads).toHaveLength(1);
 
     const loadedHtml = renderOperatorQueueHtml(loaded);
+    expect(loadedHtml).toContain('data-testid="escalation-card"');
     expect(loadedHtml).toContain("esc-100");
     expect(loadedHtml).toContain("Viewing Requested");
     expect(loadedHtml).toContain("High Priority");
     expect(loadedHtml).toContain("Open");
+    expect(loadedHtml).toContain('data-testid="lead-card"');
     expect(loadedHtml).toContain("lead-200");
     expect(loadedHtml).toContain("Protected");
 

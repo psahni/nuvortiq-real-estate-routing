@@ -2,7 +2,7 @@
 
 - **Feature ID**: `002-simplified-demo-ui`
 - **Status**: `Complete`
-- **Verified Date**: `2026-12-12`
+- **Verified Date**: `2026-12-25`
 - **Spec / Plan Refs**: [`01-spec.md`](./01-spec.md), [`04-low-level-design.md`](./04-low-level-design.md), [`05-implementation-plan.md`](./05-implementation-plan.md)
 
 ---
@@ -11,9 +11,10 @@
 
 | Command | Result | Observed Output Summary |
 | :--- | :---: | :--- |
-| `npm test` | **PASS** | `Test Files 20 passed (20)`, `Tests 103 passed (103)` in `754ms` (includes `web-chat-widget.test.ts`, `web-operator-queue.test.ts`, `web-api-client.test.ts`, `web-client.integration.test.ts`, and `layer-boundaries.test.ts`). |
 | `npm run typecheck` | **PASS** | `tsc --noEmit` succeeded with 0 errors across `@nuvortiq/shared`, `@nuvortiq/ai`, `@nuvortiq/api`, and `@nuvortiq/web`. |
-| `npm run build --workspace=@nuvortiq/web` | **PASS** | `vite build` transformed 24 modules and produced `dist/index.html` (`0.75 kB`), `dist/assets/index-BrFYlh0-.css` (`17.27 kB`), `dist/assets/index-C_cJrxw7.js` (`100.02 kB`) in `112ms`. |
+| `npm run test:unit` | **PASS** | `Test Files 14 passed (14)`, `Tests 83 passed (83)` (includes `web-chat-widget.test.ts`, `web-operator-queue.test.ts`, `web-api-client.test.ts`, and `layer-boundaries.test.ts`). |
+| `npm run test:integration` | **PASS** | `Test Files 6 passed (6)`, `Tests 22 passed (22)` in `317ms` (includes `web-client.integration.test.ts`, `turns.integration.test.ts`, and `operator.integration.test.ts`). |
+| `npm run build --workspace=apps/web` | **PASS** | `vite build` transformed 24 modules and produced `dist/index.html` (`1.02 kB`), `dist/assets/index-DK1P6YFr.css` (`19.16 kB`), `dist/assets/index-CR_mrCVN.js` (`102.33 kB`) in `110ms`. |
 
 ---
 

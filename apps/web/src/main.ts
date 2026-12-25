@@ -65,7 +65,7 @@ function bootstrapApp(): void {
               aria-controls="diagnostics-drawer"
             >
               ${SLIDERS_ICON_SVG}
-              <span>Demo &amp; Diagnostics</span>
+              <span>Diagnostics</span>
             </button>
             <button
               type="button"

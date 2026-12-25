@@ -2,11 +2,12 @@
  * Visitor Chat & Routing UI (`ChatWidget`, `002-simplified-demo-ui`).
  *
  * Renders:
- * - Centered 800px conversation rail with soft rose-blush visitor bubbles and white assistant cards
+ * - Default-clean 800px conversation rail with soft rose-blush visitor bubbles and white assistant cards
  * - Plain-language status badges (`Verified Answer`, `Lead Qualification`, `Specialist Handoff`, `Guidance Notice`)
  * - Selective elevated priority pills (`High Priority`, `Warm Lead`) without noisy `NURTURE` pills on routine FAQs
  * - Recessed `SOURCES` citation strip and PII-safe qualification/handoff footer (`Contact: Protected`)
- * - Collapsible `Demo & Diagnostics` drawer (closed by default) housing scenarios, channel, replay, raw IDs, and step timings
+ * - Concise prototype/reference-demo footer note (not a licensed brokerage)
+ * - Collapsible `Diagnostics` drawer (closed by default) housing scenario presets, channel, replay, raw IDs, and `StepTimingsMs` latency
  */
 
 import {
@@ -33,30 +34,25 @@ import {
 } from "./chatState.js";
 import { escapeHtml } from "./htmlEscape.js";
 
-const SAMPLE_PROMPTS: ReadonlyArray<{ label: string; shortLabel: string; text: string }> = [
+const SAMPLE_PROMPTS: ReadonlyArray<{ label: string; text: string }> = [
   {
     label: "Grounded FAQ (Skyline Amenities)",
-    shortLabel: "Skyline Residency amenities",
     text: "What amenities and unit types does Skyline Residency offer?",
   },
   {
     label: "Buyer Qualification",
-    shortLabel: "3BHK in Whitefield (1.8 Cr)",
     text: "I want to buy a 3BHK in Whitefield within 2 months, budget 1.8 Cr. Reach me at buyer@example.com.",
   },
   {
     label: "Viewing Request",
-    shortLabel: "Schedule a weekend viewing",
     text: "Can I schedule a property viewing for Skyline Residency this weekend?",
   },
   {
     label: "Legal / Probate Escalation",
-    shortLabel: "Legal / probate enquiry",
     text: "I inherited a property in probate and need legal title transfer advice.",
   },
   {
     label: "Expired / Unsupported Info",
-    shortLabel: "2024 festive pricing",
     text: "What was the 2024 festive discount pricing?",
   },
 ];
@@ -92,15 +88,20 @@ function renderPriorityBadge(priority: LeadPriority): string {
   return `<span class="badge badge-priority-${meta.tone}" data-testid="priority-badge" data-priority="${escapeHtml(priority)}"><span class="badge-dot" aria-hidden="true"></span>${escapeHtml(meta.label)}</span>`;
 }
 
-function renderCitationsFooter(citations: Citation[]): string {
+function renderCitationsFooter(
+  citations: Citation[],
+  showDiagnostics: boolean,
+): string {
   if (citations.length === 0) {
     return "";
   }
   const items = citations
-    .map(
-      (citation) =>
-        `<span class="citation-tag" data-testid="citation-item"><span class="citation-id">${escapeHtml(citation.sourceId)}</span><span>·</span><span>${escapeHtml(citation.title)}</span></span>`,
-    )
+    .map((citation) => {
+      const idPrefix = showDiagnostics
+        ? `<span class="citation-id">${escapeHtml(citation.sourceId)}</span><span>&middot;</span>`
+        : "";
+      return `<span class="citation-tag" data-testid="citation-item" data-source-id="${escapeHtml(citation.sourceId)}">${idPrefix}<span>${escapeHtml(citation.title)}</span></span>`;
+    })
     .join("");
   return `
     <div class="card-footer-strip" data-testid="citations-box">
@@ -110,11 +111,29 @@ function renderCitationsFooter(citations: Citation[]): string {
   `;
 }
 
+function formatReplyText(text: string, hasCitations: boolean): string {
+  if (!hasCitations) {
+    return text;
+  }
+  return text
+    .replace(/\s*\[Sources:[^\]]*\]/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function formatEnumLabel(value: string): string {
+  return value
+    .toLowerCase()
+    .split("_")
+    .map((part) => (part ? part[0]!.toUpperCase() + part.slice(1) : ""))
+    .join(" ");
+}
+
 function renderSignalsChips(signals: QualificationSignals): string {
   const chips: string[] = [];
   if (signals.intent) {
     chips.push(
-      `<span class="signal-chip"><strong>Intent:</strong> ${escapeHtml(signals.intent)}</span>`,
+      `<span class="signal-chip"><strong>Intent:</strong> ${escapeHtml(formatEnumLabel(signals.intent))}</span>`,
     );
   }
   if (signals.areaOrType) {
@@ -148,7 +167,7 @@ function renderHandoffFooter(brief?: HandoffBrief): string {
       <div class="card-footer-strip" data-testid="handoff-notice" role="status">
         <div class="handoff-summary-block">
           <div class="handoff-meta-line">
-            <span><strong>Specialist Handoff Queued</strong> — A licensed specialist has been notified to review your enquiry directly.</span>
+            <span><strong>Specialist Handoff Queued</strong> — A specialist has been notified to review your enquiry directly.</span>
           </div>
         </div>
       </div>
@@ -158,11 +177,11 @@ function renderHandoffFooter(brief?: HandoffBrief): string {
   const signalChips = renderSignalsChips(brief.capturedSignals);
 
   return `
-    <div class="card-footer-strip" data-testid="handoff-notice" role="status">
+    <div class="card-footer-strip" data-testid="handoff-notice" data-reason="${escapeHtml(brief.reason)}" role="status">
       <div class="handoff-summary-block">
         <div class="handoff-meta-line">
-          <span><strong>Specialist Handoff</strong> · Ref <code>${escapeHtml(brief.escalationId)}</code> · ${escapeHtml(brief.role)}</span>
-          <span class="muted">${escapeHtml(brief.reason)}</span>
+          <span><strong>Specialist Handoff</strong> &middot; Ref <code>${escapeHtml(brief.escalationId)}</code> &middot; ${escapeHtml(formatEnumLabel(brief.role))}</span>
+          <span class="muted">${escapeHtml(formatEnumLabel(brief.reason))}</span>
         </div>
         ${signalChips ? `<div class="handoff-signals-row">${signalChips}</div>` : ""}
       </div>
@@ -170,7 +189,10 @@ function renderHandoffFooter(brief?: HandoffBrief): string {
   `;
 }
 
-function renderMessageBubble(entry: ChatTurnEntry): string {
+function renderMessageBubble(
+  entry: ChatTurnEntry,
+  showDiagnostics: boolean,
+): string {
   if (entry.sender === "VISITOR") {
     return `
       <article class="chat-bubble-visitor" data-testid="visitor-message">
@@ -191,9 +213,13 @@ function renderMessageBubble(entry: ChatTurnEntry): string {
     .filter(Boolean)
     .join("");
 
-  const latencyHtml = entry.timingsMs
-    ? `<span class="turn-latency" data-testid="turn-latency" title="Total routing latency">${entry.timingsMs.totalMs.toFixed(1)} ms</span>`
-    : "";
+  const latencyHtml =
+    showDiagnostics && entry.timingsMs
+      ? `<span class="turn-latency tabular" data-testid="turn-latency" title="Total routing latency">${entry.timingsMs.totalMs.toFixed(1)} ms</span>`
+      : "";
+
+  const hasCitations = Boolean(entry.citations && entry.citations.length > 0);
+  const displayReplyText = formatReplyText(entry.text, hasCitations);
 
   return `
     <article class="chat-bubble-assistant" data-testid="assistant-message">
@@ -202,9 +228,9 @@ function renderMessageBubble(entry: ChatTurnEntry): string {
           <div class="badge-row">${badges}</div>
           ${latencyHtml}
         </div>
-        <p class="bubble-text">${escapeHtml(entry.text)}</p>
+        <p class="bubble-text">${escapeHtml(displayReplyText)}</p>
       </div>
-      ${entry.citations && entry.citations.length > 0 ? renderCitationsFooter(entry.citations) : ""}
+      ${hasCitations && entry.citations ? renderCitationsFooter(entry.citations, showDiagnostics) : ""}
       ${entry.handoffRequired ? renderHandoffFooter(entry.handoffBrief) : ""}
     </article>
   `;
@@ -279,22 +305,22 @@ function renderDiagnosticsDrawer(state: ChatWidgetState): string {
       class="diagnostics-drawer"
       data-testid="diagnostics-drawer"
       data-open="true"
-      aria-label="Demo and Diagnostics"
+      aria-label="Diagnostics"
     >
       <div class="drawer-header">
-        <h3>Demo &amp; Diagnostics</h3>
+        <h3>Diagnostics</h3>
         <button
           type="button"
           class="btn btn-ghost btn-icon"
           data-action="close-diagnostics"
-          aria-label="Close Demo and Diagnostics"
+          aria-label="Close Diagnostics"
         >
           &times;
         </button>
       </div>
 
       <div class="drawer-section">
-        <h4 class="drawer-section-title">Demo Scenarios</h4>
+        <h4 class="drawer-section-title">Scenario Presets</h4>
         <div class="scenario-chips" aria-label="Sample scenarios">
           ${sampleButtons}
         </div>
@@ -317,7 +343,7 @@ function renderDiagnosticsDrawer(state: ChatWidgetState): string {
           </div>
         </div>
         <div class="diag-controls-row">
-          <select data-field="channel" aria-label="Channel" ${state.isSending ? "disabled" : ""}>
+          <select id="diagnostics-channel" name="channel" data-field="channel" aria-label="Channel" ${state.isSending ? "disabled" : ""}>
             ${channelOptions}
           </select>
           <button
@@ -347,23 +373,22 @@ function renderDiagnosticsDrawer(state: ChatWidgetState): string {
  * Pure HTML renderer for `ChatWidget` so both browser DOM and unit tests can inspect exact markup.
  */
 export function renderChatWidgetHtml(state: ChatWidgetState): string {
-  const starterHints = SAMPLE_PROMPTS.slice(0, 3)
-    .map(
-      (sample, idx) =>
-        `<button type="button" class="hint-pill" data-sample-index="${idx}">${escapeHtml(sample.shortLabel)}</button>`,
-    )
-    .join("");
-
   const messagesHtml =
     state.messages.length === 0
       ? `
         <div class="empty-state-hero">
           <h2>How can I help with your property search?</h2>
-          <p>Ask about verified residence amenities, viewing hours, or share your budget and timeline to connect with a dedicated advisor.</p>
-          <div class="empty-state-hints">${starterHints}</div>
+          <p>Ask about amenities, viewing hours, or share your budget and timeline to speak with an advisor.</p>
         </div>
       `
-      : state.messages.map(renderMessageBubble).join("");
+      : state.messages
+          .map((entry) => renderMessageBubble(entry, state.diagnosticsOpen))
+          .join("");
+
+  const sessionDividerHtml =
+    state.messages.length > 0
+      ? `<div class="session-divider" aria-hidden="true">Live Session &middot; Protected</div>`
+      : "";
 
   const errorBannerHtml = state.errorMessage
     ? `
@@ -383,7 +408,7 @@ export function renderChatWidgetHtml(state: ChatWidgetState): string {
   return `
     <section class="chat-workspace" aria-label="Visitor Chat Widget">
       <div class="chat-column">
-        <div class="session-divider" aria-hidden="true">Live Session &middot; Protected</div>
+        ${sessionDividerHtml}
 
         <div class="chat-timeline" data-testid="chat-timeline">
           ${messagesHtml}
@@ -391,19 +416,25 @@ export function renderChatWidgetHtml(state: ChatWidgetState): string {
 
         ${errorBannerHtml}
 
-        <form class="chat-composer" data-form="chat-send">
-          <textarea
-            name="message"
-            rows="1"
-            maxlength="2000"
-            placeholder="Ask about properties, amenities, pricing, or request a specialist viewing..."
-            ${state.isSending ? "disabled" : ""}
-          >${escapeHtml(state.draftMessage)}</textarea>
-          <button type="submit" class="btn btn-primary composer-send-btn" ${state.isSending ? "disabled" : ""}>
-            <span>${state.isSending ? "Sending..." : "Send"}</span>
-            ${SEND_ARROW_SVG}
-          </button>
-        </form>
+        <div class="composer-dock">
+          <form class="chat-composer" data-form="chat-send">
+            <textarea
+              id="chat-message-input"
+              name="message"
+              rows="1"
+              maxlength="2000"
+              placeholder="Ask about a property, viewing hours, or your budget..."
+              ${state.isSending ? "disabled" : ""}
+            >${escapeHtml(state.draftMessage)}</textarea>
+            <button type="submit" class="btn btn-primary composer-send-btn" ${state.isSending ? "disabled" : ""}>
+              <span>${state.isSending ? "Sending..." : "Send"}</span>
+              ${SEND_ARROW_SVG}
+            </button>
+          </form>
+          <footer class="demo-disclaimer" data-testid="demo-disclaimer" role="note">
+            Reference demo only &middot; Informational assistant — not a licensed brokerage or legal advisor.
+          </footer>
+        </div>
       </div>
 
       ${renderDiagnosticsDrawer(state)}
@@ -432,18 +463,25 @@ export function mountChatWidget(
   options?: MountChatWidgetOptions,
 ): MountedChatWidget {
   let state = initialState ?? createChatState();
+  let lastRenderedMessageCount = state.messages.length;
 
   function notify(): void {
     options?.onStateChange?.(state);
   }
 
   function render(): void {
+    const shouldScrollToLatest = state.messages.length > lastRenderedMessageCount;
+    lastRenderedMessageCount = state.messages.length;
     container.innerHTML = renderChatWidgetHtml(state);
     bindEvents();
     notify();
-    const timeline = container.querySelector<HTMLElement>(".chat-timeline");
-    if (timeline && state.messages.length > 0) {
-      timeline.scrollTop = timeline.scrollHeight;
+    if (shouldScrollToLatest && typeof window !== "undefined") {
+      requestAnimationFrame(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "smooth",
+        });
+      });
     }
   }
 

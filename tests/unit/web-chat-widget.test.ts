@@ -102,7 +102,8 @@ describe("apps/web ChatWidget & chatState (LLD §5.4, EC-06, NFR-03)", () => {
           sessionId: "sess-ui-1",
           action: "ANSWER_GROUNDED",
           priority: "NURTURE",
-          replyText: "Skyline Residency offers 2BHK and 3BHK units.",
+          replyText:
+            "Skyline Residency offers 2BHK and 3BHK units. [Sources: Skyline Residency Fact Sheet (doc-skyline)]",
           citations: [
             { sourceId: "doc-skyline", title: "Skyline Residency Fact Sheet" },
           ],
@@ -193,32 +194,54 @@ describe("apps/web ChatWidget & chatState (LLD §5.4, EC-06, NFR-03)", () => {
     expect(html).toContain("Specialist Handoff");
     expect(html).toContain('data-action="ESCALATE_TO_HUMAN"');
 
-    // Source citations and unobtrusive turn latency rendered
-    expect(html).toContain("doc-skyline");
+    // Source citations rendered cleanly in default view (inline [Sources: ...] stripped; technical ID hidden behind Diagnostics)
+    expect(html).toContain('data-source-id="doc-skyline"');
     expect(html).toContain("Skyline Residency Fact Sheet");
-    expect(html).toContain("9.0 ms");
+    expect(html).not.toContain("[Sources:");
+    expect(html).not.toContain('class="citation-id"');
 
     // Priority pills shown selectively (High Priority / Warm Lead shown, routine NURTURE omitted)
     expect(html).toContain("High Priority");
     expect(html).toContain("Warm Lead");
     expect(html).not.toContain('data-priority="NURTURE"');
 
-    // Structured PII-safe handoff notice rendered
+    // Structured PII-safe handoff notice rendered with human-friendly labels
     expect(html).toContain("esc-ui-42");
-    expect(html).toContain("LEGAL_PROBATE_RESTRICTED");
+    expect(html).toContain("Legal Probate Restricted");
+    expect(html).toContain('data-reason="LEGAL_PROBATE_RESTRICTED"');
     expect(html).toContain("Protected");
 
-    // Demo & Diagnostics drawer is collapsed by default (no raw session IDs or drawer clutter)
+    // Prototype / reference-demo footer disclaimer rendered
+    expect(html).toContain('data-testid="demo-disclaimer"');
+    expect(html).toContain("not a licensed brokerage");
+
+    // Diagnostics drawer is collapsed by default (no raw IDs, replay, preset chips, or StepTimingsMs latency)
     expect(state.diagnosticsOpen).toBe(false);
     expect(html).not.toContain('data-testid="diagnostics-drawer"');
     expect(html).not.toContain("sess-ui-1");
+    expect(html).not.toContain('data-testid="idempotency-key"');
+    expect(html).not.toContain("Replay Last Turn");
+    expect(html).not.toContain("data-sample-index");
+    expect(html).not.toContain('data-testid="turn-latency"');
+    expect(html).not.toContain("9.0 ms");
 
-    // When Demo & Diagnostics drawer is opened, scenarios, raw IDs, replay, and step timings appear
+    // Empty visitor state hides scenario preset chips and session divider by default
+    const emptyHtml = renderChatWidgetHtml(createChatState({ sessionId: "sess-empty-1" }));
+    expect(emptyHtml).not.toContain("data-sample-index");
+    expect(emptyHtml).not.toContain("sess-empty-1");
+    expect(emptyHtml).not.toContain("session-divider");
+    expect(emptyHtml).toContain("not a licensed brokerage");
+
+    // When Diagnostics drawer is opened, scenarios, raw IDs, citation IDs, replay, and StepTimingsMs latency appear
     const openHtml = renderChatWidgetHtml({ ...state, diagnosticsOpen: true });
     expect(openHtml).toContain('data-testid="diagnostics-drawer"');
+    expect(openHtml).toContain('class="citation-id"');
     expect(openHtml).toContain("sess-ui-1");
+    expect(openHtml).toContain('data-testid="idempotency-key"');
     expect(openHtml).toContain("Replay Last Turn");
     expect(openHtml).toContain("Grounded FAQ (Skyline Amenities)");
+    expect(openHtml).toContain('data-testid="turn-latency"');
+    expect(openHtml).toContain("9.0 ms");
     expect(openHtml).toContain("Validate &amp; Dedupe");
 
     // Raw contact PII must NEVER appear in rendered HTML (closed or open)

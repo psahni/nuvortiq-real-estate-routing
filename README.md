@@ -8,7 +8,56 @@ A real estate AI assistant that answers property questions using only approved d
 
 `nuvortiq-real-estate-routing` is a real estate enquiry assistant built to give visitors accurate answers and connect serious leads with the right team member. Instead of guessing when it doesn't know something, the assistant relies only on approved property documents, asks a few helpful questions to understand what a buyer, seller, or partner needs, and hands off high-priority or complex conversations to a human agent with a clear summary. It also connects smoothly to external tools (like CRMs, calendars, and alerts) and keeps track of how quickly each step runs.
 
-----
+---
+
+# How to Run Locally
+
+### Prerequisites
+- Node.js `>= 20` and `npm`
+
+### 1. Install Dependencies
+```bash
+npm install
+```
+
+### 2. Start the Backend API & Frontend UI (Two Terminals)
+
+**Terminal 1 — Backend API** (`http://127.0.0.1:3001`):
+```bash
+npm run dev --workspace=@nuvortiq/api
+```
+
+**Terminal 2 — Frontend Web App** (`http://127.0.0.1:5173`):
+```bash
+npm run dev --workspace=@nuvortiq/web
+```
+
+Open **http://127.0.0.1:5173** in your browser.
+- Use **Visitor** mode to test grounded FAQs, lead qualification, and specialist handoffs (open **Demo & Diagnostics** in the top-right header for preset scenarios, replay, and step timings).
+- Switch to **Operator** mode and enter one of the seeded local dev Bearer tokens:
+  - `dev-agent-token` (`AGENT` — can view and Claim/Resolve/Override escalations)
+  - `dev-admin-token` (`ADMIN` — full operator access)
+  - `dev-viewer-token` (triggers `403 Forbidden` to verify RBAC)
+
+### 3. Run Tests, Typecheck & Production Build
+
+```bash
+# Run all unit & integration tests
+npm test
+
+# Run unit or integration suites individually
+npm run test:unit
+npm run test:integration
+
+# Typecheck all workspaces (shared, ai, api, web)
+npm run typecheck
+
+# Build & preview the web app for production (http://127.0.0.1:4173)
+npm run build --workspace=@nuvortiq/web
+npm run preview --workspace=@nuvortiq/web
+```
+
+---
 
 # Spec-Driven Development (SDD) Monorepo Base Template
 
